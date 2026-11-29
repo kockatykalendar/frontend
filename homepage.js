@@ -19,13 +19,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 	ORGANIZERS = await ORGANIZERS
 	const logo = org => `${DATA_URL_PREFIX}${ORGANIZERS[org].icon}`
 
-	// Founding organizers: square cards, the whole card links to the organizer's page; text that doesn't fit fades out
+	// Founding organizers: square cards with centered content, the whole card links to the organizer's page; text that doesn't fit fades out
 	document.getElementById('organizations').innerHTML = DEFAULT_ORGANIZERS.map(org => `
-<a href="${ORGANIZERS[org].web}" target="_blank" rel="noreferrer" class="aspect-square flex flex-col border rounded-lg p-6 text-center shadow hover:shadow-lg overflow-hidden" style="border-color: ${ORGANIZERS[org].color}">
+<a href="${ORGANIZERS[org].web}" target="_blank" rel="noreferrer" class="aspect-square flex flex-col justify-center border rounded-lg p-6 text-center shadow hover:shadow-lg overflow-hidden" style="border-color: ${ORGANIZERS[org].color}">
 	<img src="${logo(org)}" alt="" class="h-20 mx-auto mb-4">
 	<h3 class="mb-2 font-bold text-2xl">${ORGANIZERS[org].name}</h3>
-	<p class="min-h-0 flex-1 overflow-hidden mask-b-from-75% text-justify hyphens-auto">${ORGANIZERS[org].info ?? ''}</p>
+	<p class="js-card-info min-h-0 overflow-hidden text-justify hyphens-auto">${ORGANIZERS[org].info ?? ''}</p>
 </a>`).join('')
+	const fade_cropped = new ResizeObserver(entries => {
+		for (const { target } of entries) target.classList.toggle('mask-b-from-75%', target.scrollHeight > target.clientHeight)
+	})
+	for (const info of document.querySelectorAll('.js-card-info')) fade_cropped.observe(info)
 
 	// Other organizers: a box as wide as a card above (logo, then name followed by the description, cropped to three lines), all vertically centered;
 	// the name's link covers the whole box, the full-height button on the right (above the link) expands the description
