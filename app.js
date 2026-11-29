@@ -170,6 +170,12 @@ const toggle_calendar_pin = (icon) => {
 	last_scroll = document.getElementById('scroll').scrollTop
 }
 
+// The PC and mobile search fields always hold the same text, so neither one hides what is typed in the other
+const set_search = (value) => {
+	document.getElementById('search-input').value = value
+	document.getElementById('mobile-search-input').value = value
+}
+
 const open_search = () => {
 	const anim = document.getElementById('search-modal').animate(
 		[{transform: "translateY(5rem)"}],
@@ -179,9 +185,8 @@ const open_search = () => {
 		anim.commitStyles();
 		anim.cancel();
 	});
-	let search_input = document.getElementById('search-input');
-	search_input.focus();
-	if (PERSIST) search_input.value = localStorage.getItem('search');
+	document.getElementById('search-input').focus();
+	if (PERSIST) set_search(localStorage.getItem('search') ?? '');
 	render();
 	CALENDAR.refresh();
 }
@@ -195,10 +200,8 @@ const close_search = () => {
 		anim.commitStyles();
 		anim.cancel();
 	});
-	let search_input = document.getElementById('search-input');
-	save_setting('search', search_input.value);
-	document.getElementById('mobile-search-input').value = "";
-	search_input.value = URL_PARAMS.get('search') ?? "";
+	save_setting('search', document.getElementById('search-input').value);
+	set_search(URL_PARAMS.get('search') ?? '');
 	render();
 	CALENDAR.refresh();
 }
@@ -484,7 +487,7 @@ const filter_events = (events) => {
 	})
 
   // Filter search
-  let search_value = normalize_string(document.getElementById('search-input').value || document.getElementById('mobile-search-input').value)
+  let search_value = normalize_string(document.getElementById('search-input').value)
   events = events.filter(x => normalize_string(
     x.name + ';' + x.info + ';' + x.organizers.join(';') + ';' + (x.places ? x.places.join(';') : '') + ';' + get_all_date_strings_from_interval(x.date.start, x.date.end).join(';')
   ).includes(search_value))
@@ -493,9 +496,21 @@ const filter_events = (events) => {
 
 const event_of_card = (card) => visible_events[card.id.slice('event-item-'.length)]
 
+// Space under the last event, so it can always be scrolled up to the top (and the mobile calendar closed by scrolling).
+// The message shows once there's nothing more to load.
+const update_list_end = () => {
+	const end = document.getElementById('list-end')
+	const last = [...document.querySelectorAll('#event-list > section')].pop()
+	const below_last_top = last ? document.getElementById('event-list').getBoundingClientRect().bottom - last.getBoundingClientRect().top : 0
+	end.style.minHeight = Math.max(0, document.getElementById('scroll').clientHeight - below_last_top) + 'px'
+	const all_loaded = last_id >= visible_events.length && !DATA_INDEX.some(data => data.start_year > max_loaded_year)
+	end.textContent = all_loaded ? 'Ďalšie akcie zatiaľ nie sú v kalendári.' : ''
+}
+
 const render = (move_focus = true) => {
 	let event_list = document.getElementById('event-list')
 	event_list.innerHTML = ''
+	event_list.classList.remove('h-full')   // only for centering the loading spinner
 
 	visible_events = filter_events(DATA)
 
@@ -521,6 +536,7 @@ const render = (move_focus = true) => {
 
   // Add description toggle listeners
   add_description_toggle_listeners(first_id, last_id);
+  update_list_end()
 
 	if (move_focus) {
 		if (event) {
@@ -724,7 +740,7 @@ const scroll_to_id = async (id, behavior = 'smooth') => {
 	})
 }
 
-document.getElementById('search-input').value = URL_PARAMS.get('search') ?? ''
+set_search(URL_PARAMS.get('search') ?? '')
 if (IN_IFRAME) {
 	document.getElementById('site-header').classList.add('hidden')
 	document.getElementById('open-page').href = location.href
@@ -764,6 +780,7 @@ window.addEventListener('keydown', e => {
 let search_timer = 0;
 document.querySelectorAll('[type=search]').forEach( parent => {
 	parent.addEventListener('input', e => {
+		set_search(e.target.value);
 		drop_url_filter();
 		clearTimeout(search_timer);
 		search_timer = setTimeout(() => {
@@ -787,6 +804,7 @@ const render_events_below = async () => {
   last_id = Math.min(last_id + 5, visible_events.length)
   event_list.insertAdjacentHTML('beforeend', Mustache.render(EVENT_TEMPLATE, { data: visible_events.slice(old_last_id, last_id) }, { partial: PARTIAL_EVENT_TEMPLATE }));
   add_description_toggle_listeners(old_last_id, last_id);
+  update_list_end()
 }
 
 // Adding events above the visible ones pushes them down (and a full re-render loses the browser's scroll anchoring),
@@ -859,6 +877,10 @@ const scroll_listener = async e => {
 	if (scrollTop < 100) await render_events_above()
 }
 document.getElementById('scroll').addEventListener('scroll', scroll_listener)
+// Covers the calendar opening/closing, window resizes, added events and expanded descriptions
+const list_end_observer = new ResizeObserver(update_list_end)
+list_end_observer.observe(document.getElementById('scroll'))
+list_end_observer.observe(document.getElementById('event-list'))
 for (const type of ['wheel', 'touchstart', 'pointerdown']) document.getElementById('scroll').addEventListener(type, follow_list_again, { passive: true })
 
 
