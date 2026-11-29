@@ -348,20 +348,26 @@ const fmt = {
 			return event.date.text
 		}
 
+		// Optional date.start_time / date.end_time (HH:MM) follow their date, so a start with a time always names its month
+		const time = (value) => value ? ', ' + value.replace(/^0(?=\d)/, '') : ''
 		let date_start = new Date(event.date.start)
-    let result = date_start.getDate()
+		let result = date_start.getDate()
 
-		if (event.date.end) {
-      let date_end = new Date(event.date.end)
-      if (date_start.getFullYear() != date_end.getFullYear()) result += '. ' + CONSTANTS.months[date_start.getMonth()] + ' ' + date_start.getFullYear()
-			else if (date_start.getMonth() != date_end.getMonth()) result += '. ' + CONSTANTS.months[date_start.getMonth()]
+		if (event.date.end && event.date.end != event.date.start) {
+			let date_end = new Date(event.date.end)
+			if (date_start.getFullYear() != date_end.getFullYear()) result += '. ' + CONSTANTS.months[date_start.getMonth()] + ' ' + date_start.getFullYear()
+			else if (date_start.getMonth() != date_end.getMonth() || event.date.start_time) result += '. ' + CONSTANTS.months[date_start.getMonth()]
+			result += time(event.date.start_time)
 
-      result += ' – ' + date_end.getDate() + '. ' + CONSTANTS.months[date_end.getMonth()]
+			result += ' – ' + date_end.getDate() + '. ' + CONSTANTS.months[date_end.getMonth()]
 			if (date_end.getFullYear() != new Date().getFullYear()) result += ' ' + date_end.getFullYear()
-    } else {
-      result += '. ' + CONSTANTS.months[date_start.getMonth()]
-      if (date_start.getFullYear() != new Date().getFullYear()) result += ' ' + date_start.getFullYear()
-    }
+			result += time(event.date.end_time)
+		} else {
+			result += '. ' + CONSTANTS.months[date_start.getMonth()]
+			if (date_start.getFullYear() != new Date().getFullYear()) result += ' ' + date_start.getFullYear()
+			result += time(event.date.start_time)
+			if (event.date.end_time) result += ' – ' + event.date.end_time.replace(/^0(?=\d)/, '')	// ends the same day
+		}
 
 		return result
 	},
