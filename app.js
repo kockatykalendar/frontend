@@ -75,6 +75,7 @@ let min_loaded_year = 0;
 let max_loaded_year = 0;
 
 const ONE_DAY = 86400000
+SEMINAR_MINIMAL_ACTIVE_DAYS = 7
 
 function load_default_filter() {
 	return {
@@ -418,7 +419,10 @@ const fmt = {
   },
 
 	is_active: function (event) {
-		if (event.cancelled) return false
+    if (event.cancelled) return false
+    if (event.type == 'seminar' && !event.date.end) {
+      return event.date.start.getTime() < new Date().getTime() + ONE_DAY * SEMINAR_MINIMAL_ACTIVE_DAYS && new Date().getTime() < event.date.start.getTime() + ONE_DAY
+    }
 		return new Date(event.date.start).getTime() <= new Date().getTime() && new Date().getTime() < new Date(event.date.end ?? event.date.start).getTime() + ONE_DAY
   }
 }
